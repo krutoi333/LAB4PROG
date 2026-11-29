@@ -101,8 +101,11 @@ cp .env.example .env
 Запишите токен BotFather в `BOT_TOKEN` внутри `.env`, затем запустите:
 
 ```bash
-PYTHONPATH=src python -m bookbot
+make run
 ```
+
+По умолчанию используется Python из `.venv`. Другой интерпретатор можно указать
+командой `make run PYTHON=python3`.
 
 Для повторного анализа сохранённого датасета:
 
