@@ -1,0 +1,16 @@
+{
+  "source_sha256": "4d21d0e0433128657c752e3a3d0405ac0ec11675d6c70c64cb0abf4ab1acb76a",
+  "cleaning": {
+    "input_rows": 10000,
+    "invalid_rows": 0,
+    "duplicate_rows": 0,
+    "output_rows": 10000
+  },
+  "hypothesis_test": {
+    "n": 10000,
+    "rho_spearman_pandas": 0.07919552687512278,
+    "p_value_two_sided": 2.1735089460975705e-15,
+    "alpha": 0.05,
+    "reject_h0": true
+  }
+}
