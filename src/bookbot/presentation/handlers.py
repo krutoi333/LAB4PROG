@@ -18,6 +18,7 @@ from bookbot.presentation.keyboards import (
     LANGUAGES,
     MENU,
     book_keyboard,
+    button_texts,
     pagination,
     settings_keyboard,
 )
@@ -82,7 +83,7 @@ async def show_favorites(message: Message, user_id: int, service: BookService,
     books = await service.repository.favorites(user_id)
     if not books:
         await message.answer("В избранном пока пусто. Найдите книгу и нажмите "
-                             "«В избранное» под её карточкой.", reply_markup=MENU)
+                             "«⭐ В избранное» под её карточкой.", reply_markup=MENU)
         return
     size = (await service.repository.settings(user_id)).limit
     pages = max(1, (len(books) + size - 1) // size)
@@ -114,40 +115,41 @@ async def show_settings(
 
 
 @router.message(Command("start", "help"))
-@router.message(F.text == "Помощь")
+@router.message(F.text.in_(button_texts("Помощь")))
 async def help_command(message: Message, state: FSMContext) -> None:
     await state.clear()
     await message.answer(HELP, reply_markup=MENU)
 
 
 @router.message(Command("cancel"))
-@router.message(F.text.in_({"Отмена", "Главное меню"}))
+@router.message(F.text.in_(button_texts("Отмена", "Главное меню")))
 async def menu(message: Message, state: FSMContext) -> None:
     await state.clear()
     await message.answer("Выберите действие кнопками ниже.", reply_markup=MENU)
 
 
-@router.message(F.text == "Настройки")
+@router.message(F.text.in_(button_texts("Настройки")))
 async def settings(message: Message, state: FSMContext, service: BookService) -> None:
     await state.clear()
     await message.answer("Настройте поиск кнопками ниже.", reply_markup=MENU)
     await show_settings(message, message.from_user.id, service)
 
 
-@router.message(F.text == "Избранное")
+@router.message(F.text.in_(button_texts("Избранное")))
 async def favorites(message: Message, state: FSMContext, service: BookService) -> None:
     await state.clear()
     await show_favorites(message, message.from_user.id, service)
 
 
-@router.message(F.text.in_({"По названию", "По автору", "По ISBN"}))
+@router.message(F.text.in_(button_texts("По названию", "По автору", "По ISBN")))
 async def begin_search(message: Message, state: FSMContext) -> None:
     fields = {"По названию": "title", "По автору": "author", "По ISBN": "isbn"}
     prompts = {"title": "Введите название книги.", "author": "Введите имя автора.",
                "isbn": "Введите ISBN-10 или ISBN-13."}
     await state.clear()
     await state.set_state(Search.query)
-    field = fields[message.text]
+    field = next(value for name, value in fields.items()
+                 if message.text in button_texts(name))
     await state.update_data(field=field)
     await message.answer(prompts[field], reply_markup=CANCEL)
 
