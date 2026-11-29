@@ -21,13 +21,12 @@ async def run() -> None:
     token = os.getenv("BOT_TOKEN", "").strip()
     if not token:
         raise ValueError("Задайте BOT_TOKEN в .env (см. .env.example).")
-    contact = os.getenv("OPENLIBRARY_CONTACT", "").strip()
     async with aiosqlite.connect(os.getenv("DATABASE_PATH", "books.sqlite3")) as db:
         repository = SQLiteRepository(db)
         await repository.initialize()
         async with httpx.AsyncClient(
             timeout=httpx.Timeout(15),
-            headers={"User-Agent": f"BookReferenceLab/1.0 {contact}".strip()},
+            headers={"User-Agent": "BookReferenceLab/1.0"},
         ) as client:
             service = BookService(OpenLibraryCatalog(client), repository)
             dispatcher = Dispatcher(
