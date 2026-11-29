@@ -1,0 +1,8 @@
+aiogram==3.34.0
+aiosqlite==0.22.1
+httpx==0.29.0
+matplotlib==3.11.2
+numpy==2.5.5
+pandas==2.3.3
+python-dotenv==1.2.4
+scipy==1.18.1
