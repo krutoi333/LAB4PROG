@@ -1,4 +1,5 @@
 """Сущности предметной области, независимые от Telegram и базы данных."""
+
 from dataclasses import dataclass
 
 

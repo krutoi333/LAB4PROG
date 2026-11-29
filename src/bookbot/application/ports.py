@@ -1,11 +1,14 @@
 """Контракты внешних зависимостей прикладного слоя."""
+
 from typing import Protocol
 
 from bookbot.domain.models import Book, Settings
 
 
 class Catalog(Protocol):
-    async def search(self, field: str, query: str, settings: Settings) -> list[Book]: ...
+    async def search(
+        self, field: str, query: str, settings: Settings
+    ) -> list[Book]: ...
 
 
 class Repository(Protocol):

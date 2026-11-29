@@ -1,4 +1,5 @@
 """Сценарии использования и проверка бизнес-ограничений."""
+
 import re
 
 from bookbot.application.ports import Catalog, Repository
@@ -16,10 +17,14 @@ def normalize_query(field: str, query: str) -> str:
             digits = [int(c) if c != "X" else 10 for c in query]
             valid = sum((10 - i) * d for i, d in enumerate(digits)) % 11 == 0
         elif re.fullmatch(r"97[89][0-9]{10}", query):
-            valid = sum(int(c) * (1 if i % 2 == 0 else 3)
-                        for i, c in enumerate(query)) % 10 == 0
+            valid = (
+                sum(int(c) * (1 if i % 2 == 0 else 3) for i, c in enumerate(query)) % 10
+                == 0
+            )
         if not valid:
-            raise UserInputError("Укажите ISBN-10 или ISBN-13 с верной контрольной цифрой.")
+            raise UserInputError(
+                "Укажите ISBN-10 или ISBN-13 с верной контрольной цифрой."
+            )
     elif not 2 <= len(query) <= 200:
         raise UserInputError("Запрос должен содержать от 2 до 200 символов.")
     return query
