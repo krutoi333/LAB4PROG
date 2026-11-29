@@ -28,3 +28,15 @@ class Book:
 class Settings:
     language: str = "all"
     limit: int = 5
+
+
+@dataclass(frozen=True)
+class SearchPage:
+    books: list[Book]
+    total: int
+    number: int
+    size: int
+
+    @property
+    def pages(self) -> int:
+        return max(1, (self.total + self.size - 1) // self.size)

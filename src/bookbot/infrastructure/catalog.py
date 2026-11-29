@@ -6,7 +6,7 @@ import time
 
 import httpx
 
-from bookbot.domain.models import Book, CatalogError, Settings
+from bookbot.domain.models import Book, CatalogError, SearchPage, Settings
 
 
 class OpenLibraryCatalog:
@@ -15,10 +15,13 @@ class OpenLibraryCatalog:
         self._lock = asyncio.Lock()
         self._last_request = 0.0
 
-    async def search(self, field: str, query: str, settings: Settings) -> list[Book]:
+    async def search(
+        self, field: str, query: str, settings: Settings, page: int = 1
+    ) -> SearchPage:
         params = {
             field: query,
             "limit": settings.limit,
+            "page": page,
             "fields": "key,title,author_name,first_publish_year,ratings_average",
         }
         if settings.language != "all":
@@ -34,6 +37,9 @@ class OpenLibraryCatalog:
             response.raise_for_status()
             payload = response.json()
             docs = payload["docs"]
+            total = payload.get("numFound", payload.get("num_found"))
+            if type(total) is not int or total < 0:
+                raise ValueError("Invalid total")
             if not isinstance(docs, list):
                 raise ValueError("docs must be a list")
             books = []
@@ -57,7 +63,7 @@ class OpenLibraryCatalog:
                 books.append(
                     Book(key, title[:500], ", ".join(authors)[:500], year, rating)
                 )
-            return books
+            return SearchPage(books, total, page, settings.limit)
         except (
             httpx.HTTPError,
             ValueError,

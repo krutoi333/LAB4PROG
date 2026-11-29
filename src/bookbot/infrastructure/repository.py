@@ -1,4 +1,4 @@
-"""SQLite: настройки, последние результаты и избранные книги пользователя."""
+"""SQLite: настройки, просмотренные книги и избранное пользователя."""
 
 import asyncio
 import json
@@ -22,14 +22,17 @@ class SQLiteRepository:
                 language TEXT NOT NULL CHECK(language IN ('all', 'rus', 'eng')),
                 result_limit INTEGER NOT NULL CHECK(result_limit IN (3, 5, 10))
             );
-            CREATE TABLE IF NOT EXISTS recent (
-                user_id INTEGER PRIMARY KEY, books TEXT NOT NULL
+            CREATE TABLE IF NOT EXISTS seen_books (
+                user_id INTEGER NOT NULL, book_key TEXT NOT NULL,
+                book TEXT NOT NULL, PRIMARY KEY(user_id, book_key)
             );
             CREATE TABLE IF NOT EXISTS favorites (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER NOT NULL, book_key TEXT NOT NULL,
                 book TEXT NOT NULL, UNIQUE(user_id, book_key)
             );
+            INSERT OR IGNORE INTO seen_books(user_id, book_key, book)
+                SELECT user_id, book_key, book FROM favorites;
         """)
         await self.connection.commit()
 
@@ -50,30 +53,33 @@ class SQLiteRepository:
 
     async def remember(self, user_id: int, books: list[Book]) -> None:
         async with self._lock:
-            await self.connection.execute(
-                "INSERT OR REPLACE INTO recent VALUES (?, ?)",
-                (
-                    user_id,
-                    json.dumps([asdict(book) for book in books], ensure_ascii=False),
-                ),
+            # ID книги сохраняется независимо от страницы: старые кнопки безопасны.
+            await self.connection.executemany(
+                "INSERT OR REPLACE INTO seen_books VALUES (?, ?, ?)",
+                [(user_id, book.key, json.dumps(asdict(book), ensure_ascii=False))
+                 for book in books],
             )
             await self.connection.commit()
 
-    async def add_favorite(self, user_id: int, number: int) -> bool:
+    async def set_favorite(self, user_id: int, key: str, selected: bool) -> bool:
         async with self._lock:
-            async with self.connection.execute(
-                "SELECT books FROM recent WHERE user_id=?", (user_id,)
-            ) as cursor:
-                row = await cursor.fetchone()
-            books = json.loads(row[0]) if row else []
-            if not 1 <= number <= len(books):
-                return False
-            book = books[number - 1]
-            await self.connection.execute(
-                "INSERT OR IGNORE INTO favorites(user_id, book_key, book) "
-                "VALUES (?,?,?)",
-                (user_id, book["key"], json.dumps(book, ensure_ascii=False)),
-            )
+            if selected:
+                async with self.connection.execute(
+                    "SELECT book FROM seen_books WHERE user_id=? AND book_key=?",
+                    (user_id, key),
+                ) as cursor:
+                    row = await cursor.fetchone()
+                if row is None:
+                    return False
+                await self.connection.execute(
+                    "INSERT OR IGNORE INTO favorites(user_id, book_key, book) "
+                    "VALUES (?, ?, ?)", (user_id, key, row[0]),
+                )
+            else:
+                await self.connection.execute(
+                    "DELETE FROM favorites WHERE user_id=? AND book_key=?",
+                    (user_id, key),
+                )
             await self.connection.commit()
             return True
 
@@ -82,16 +88,3 @@ class SQLiteRepository:
             "SELECT book FROM favorites WHERE user_id=? ORDER BY id", (user_id,)
         ) as cursor:
             return [Book(**json.loads(row[0])) for row in await cursor.fetchall()]
-
-    async def remove_favorite(self, user_id: int, number: int) -> bool:
-        async with self._lock:
-            async with self.connection.execute(
-                "SELECT id FROM favorites WHERE user_id=? ORDER BY id LIMIT 1 OFFSET ?",
-                (user_id, max(0, number - 1)),
-            ) as cursor:
-                row = await cursor.fetchone()
-            if row is None or number < 1:
-                return False
-            await self.connection.execute("DELETE FROM favorites WHERE id=?", (row[0],))
-            await self.connection.commit()
-            return True

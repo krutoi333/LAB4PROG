@@ -3,7 +3,7 @@
 import re
 
 from bookbot.application.ports import Catalog, Repository
-from bookbot.domain.models import Book, Settings, UserInputError
+from bookbot.domain.models import SearchPage, Settings, UserInputError
 
 
 def normalize_query(field: str, query: str) -> str:
@@ -35,16 +35,27 @@ class BookService:
         self.catalog = catalog
         self.repository = repository
 
-    async def search(self, user_id: int, field: str, query: str) -> list[Book]:
+    async def search(
+        self, user_id: int, field: str, query: str, page: int = 1
+    ) -> SearchPage:
         query = normalize_query(field, query)
+        if type(page) is not int or page < 1:
+            raise UserInputError("Некорректный номер страницы.")
         settings = await self.repository.settings(user_id)
-        books = await self.catalog.search(field, query, settings)
-        await self.repository.remember(user_id, books)
-        return books
+        result = await self.catalog.search(field, query, settings, page)
+        await self.repository.remember(user_id, result.books)
+        return result
 
     async def configure(self, user_id: int, language: str, limit: int) -> Settings:
         if language not in {"all", "rus", "eng"} or limit not in {3, 5, 10}:
-            raise UserInputError("Формат: /settings all|rus|eng 3|5|10")
+            raise UserInputError(
+                "Выберите язык и размер страницы кнопками в настройках."
+            )
         settings = Settings(language, limit)
         await self.repository.save_settings(user_id, settings)
         return settings
+
+    async def set_favorite(self, user_id: int, key: str, selected: bool) -> bool:
+        if not re.fullmatch(r"/works/OL\d+W", key):
+            raise UserInputError("Некорректный идентификатор книги.")
+        return await self.repository.set_favorite(user_id, key, selected)
