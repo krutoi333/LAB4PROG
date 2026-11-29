@@ -70,7 +70,8 @@ class SQLiteRepository:
                 return False
             book = books[number - 1]
             await self.connection.execute(
-                "INSERT OR IGNORE INTO favorites(user_id, book_key, book) VALUES (?,?,?)",
+                "INSERT OR IGNORE INTO favorites(user_id, book_key, book) "
+                "VALUES (?,?,?)",
                 (user_id, book["key"], json.dumps(book, ensure_ascii=False)),
             )
             await self.connection.commit()

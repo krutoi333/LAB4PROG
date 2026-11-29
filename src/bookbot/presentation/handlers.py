@@ -14,6 +14,7 @@ from bookbot.application.services import BookService
 from bookbot.domain.models import Book, CatalogError, UserInputError
 
 router = Router()
+router.message.filter(F.chat.type == "private")
 logger = logging.getLogger(__name__)
 HELP = """Книжный справочник — Open Library
 /search название — поиск книги (или просто отправьте название)

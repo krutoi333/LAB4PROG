@@ -7,7 +7,7 @@ import os
 import aiosqlite
 import httpx
 from aiogram import Bot, Dispatcher
-from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.fsm.storage.memory import MemoryStorage, SimpleEventIsolation
 from dotenv import load_dotenv
 
 from bookbot.application.services import BookService
@@ -30,7 +30,11 @@ async def run() -> None:
             headers={"User-Agent": f"BookReferenceLab/1.0 {contact}".strip()},
         ) as client:
             service = BookService(OpenLibraryCatalog(client), repository)
-            dispatcher = Dispatcher(storage=MemoryStorage(), service=service)
+            dispatcher = Dispatcher(
+                storage=MemoryStorage(),
+                events_isolation=SimpleEventIsolation(),
+                service=service,
+            )
             dispatcher.include_router(router)
             async with Bot(token) as bot:
                 await dispatcher.start_polling(bot)
